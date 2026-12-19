@@ -1,20 +1,19 @@
-# Audio Noise Cleanup Skill
+# Audio Separation Skill
 
-Agent skill for removing background noise from guitar and music recordings.
-It separates the guitar stem with `BS-Roformer-SW`, cuts sub-guitar rumble,
-applies light EQ, and peak-normalizes to -1 dB.
+Agent skill for splitting audio into stems and removing unwanted sound with
+`audio-separator` models and `ffmpeg`.
 
 ## Files
 
-- `SKILL.md` - skill instructions for the agent.
-- `scripts/clean_guitar.py` - runs the full pipeline on one or more files.
+- `SKILL.md` - instructions for the agent.
+- `scripts/audio_sep.py` - `separate` and `clean` commands.
 
 ## Install
 
 Put the skill folder where your agent finds skills. For Codex, for example:
 
 ```text
-~/.codex/skills/audio-noise-cleanup
+~/.codex/skills/audio-separation
 ```
 
 Install the separator in its own Python environment:
@@ -25,27 +24,34 @@ python3 -m venv ~/.local/share/audio-separator-venv
 ~/.local/share/audio-separator-venv/bin/pip install -U beartype
 ```
 
-`ffmpeg` must be on `PATH`.
+`ffmpeg` must be on `PATH`. The first run of a model downloads its weights.
 
 ## Use
 
-Ask the agent to remove background noise from a recording, or run:
+Ask the agent to separate tracks or remove background noise, or run:
 
 ```bash
-python3 scripts/clean_guitar.py recording.mp3
+# Keep every stem from a mix
+python3 scripts/audio_sep.py separate song.mp3
+
+# Keep only vocals and drums
+python3 scripts/audio_sep.py separate song.mp3 --stems vocals,drums
+
+# Remove background noise and rumble from a guitar recording
+python3 scripts/audio_sep.py clean recording.mp3
+
+# Clean a different target stem
+python3 scripts/audio_sep.py clean recording.mp3 --stem vocals --af "highpass=f=80:poles=2"
 ```
 
-The output is `recording-clean.mp3`. The first run downloads the
-`BS-Roformer-SW` model (several minutes). Later clips take about 90 s each on
-CPU.
+`separate` writes the chosen stems to `<input>-stems/`. `clean` writes
+`<input>-clean.mp3` at 320k.
 
-## Pipeline
+List available models and their stems:
 
-1. Separate stems with `BS-Roformer-SW` and keep the guitar stem.
-2. Filter with ffmpeg: two 70 Hz highpasses, a -3 dB cut at 140 Hz (Q 1.2),
-   and a +2 dB shelf at 4 kHz.
-3. Measure the peak with `volumedetect` and apply one gain to reach -1 dB.
-4. Encode to 320k MP3.
+```bash
+audio-separator -l
+```
 
-Do not use speech denoisers (RNNoise, DeepFilterNet) on music: they treat the
-guitar as noise.
+Speech denoisers such as RNNoise and DeepFilterNet treat music as noise. Use
+them only for speech-only recordings.
